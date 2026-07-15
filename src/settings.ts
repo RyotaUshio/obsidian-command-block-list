@@ -1,4 +1,4 @@
-import { AbstractInputSuggest, Command, IconName, PluginSettingTab, SearchResultContainer, Setting, prepareFuzzySearch, setIcon, sortSearchResults, setTooltip } from 'obsidian';
+import { AbstractInputSuggest, Command, IconName, PluginSettingTab, SearchResultContainer, Setting, type SettingDefinitionItem, prepareFuzzySearch, requireApiVersion, setIcon, sortSearchResults, setTooltip } from 'obsidian';
 
 import CommandBlockListPlugin from 'main';
 
@@ -90,9 +90,63 @@ export class CommandBlockListSettingTab extends PluginSettingTab {
 	}
 
 	redisplay() {
+		if (requireApiVersion('1.13.0')) {
+			this.update();
+			return;
+		}
+
 		const scrollTop = this.containerEl.scrollTop;
 		this.display();
 		this.containerEl.scroll({ top: scrollTop });
+	}
+
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		if (!requireApiVersion('1.13.0')) return [];
+
+		return [
+			{
+				name: 'Blocked commands',
+				desc: 'List the commands you want to block. These commands will not be shown in the command palette.',
+				render: (setting) => {
+					setting.addExtraButton((button) => {
+						button
+							.setIcon('plus')
+							.setTooltip('Add command to block list')
+							.onClick(() => {
+								this.settings.blockList.push('');
+								this.redisplay();
+							});
+					});
+				}
+			},
+			...this.settings.blockList.map((id, i): SettingDefinitionItem => ({
+				name: this.app.commands.findCommand(id)?.name ?? 'Blocked command',
+				searchable: false,
+				render: (setting) => {
+					const command = this.app.commands.findCommand(id);
+					setting
+						.addText((text) => {
+							if (command) text.setValue(command.name);
+
+							text.inputEl.size = 40;
+							new CommandSuggest(this, text.inputEl)
+								.then((cmd) => {
+									this.settings.blockList[i] = cmd.id;
+									this.redisplay();
+								});
+						})
+						.addExtraButton((button) => {
+							button
+								.setIcon('trash')
+								.setTooltip('Remove command from block list')
+								.onClick(() => {
+									this.settings.blockList.splice(i, 1);
+									this.redisplay();
+								});
+						});
+				}
+			}))
+		];
 	}
 
 	display(): void {
