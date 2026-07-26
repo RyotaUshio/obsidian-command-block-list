@@ -1,4 +1,4 @@
-import { AbstractInputSuggest, Command, IconName, PluginSettingTab, SearchResultContainer, Setting, type SettingDefinitionItem, prepareFuzzySearch, requireApiVersion, setIcon, sortSearchResults, setTooltip } from 'obsidian';
+import { AbstractInputSuggest, Command, IconName, PluginSettingTab, SearchResultContainer, Setting, type SettingDefinitionItem, type SettingGroupItem, prepareFuzzySearch, requireApiVersion, setIcon, sortSearchResults, setTooltip } from 'obsidian';
 
 import CommandBlockListPlugin from 'main';
 
@@ -64,6 +64,8 @@ class CommandSuggest extends AbstractInputSuggest<Command> {
 export type KeysOfType<Obj, Type> = NonNullable<{ [k in keyof Obj]: Obj[k] extends Type ? k : never }[keyof Obj]>;
 
 export class CommandBlockListSettingTab extends PluginSettingTab {
+	private readonly blockListRowKeys: object[] = [];
+
 	constructor(public plugin: CommandBlockListPlugin) {
 		super(plugin.app, plugin);
 	}
@@ -103,49 +105,59 @@ export class CommandBlockListSettingTab extends PluginSettingTab {
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		if (!requireApiVersion('1.13.0')) return [];
 
+		this.blockListRowKeys.length = Math.min(
+			this.blockListRowKeys.length,
+			this.settings.blockList.length
+		);
+		while (this.blockListRowKeys.length < this.settings.blockList.length) {
+			this.blockListRowKeys.push({});
+		}
+
 		return [
 			{
 				name: 'Blocked commands',
-				desc: 'List the commands you want to block. These commands will not be shown in the command palette.',
-				render: (setting) => {
-					setting.addExtraButton((button) => {
-						button
-							.setIcon('plus')
-							.setTooltip('Add command to block list')
-							.onClick(() => {
-								this.settings.blockList.push('');
-								this.redisplay();
-							});
-					});
-				}
+				desc: 'List the commands you want to block. These commands will not be shown in the command palette.'
 			},
-			...this.settings.blockList.map((id, i): SettingDefinitionItem => ({
-				name: this.app.commands.findCommand(id)?.name ?? 'Blocked command',
-				searchable: false,
-				render: (setting) => {
-					const command = this.app.commands.findCommand(id);
-					setting
-						.addText((text) => {
+			{
+				type: 'list',
+				emptyState: 'No commands are blocked.',
+				addItem: {
+					name: 'Add command to block list',
+					action: async () => {
+						this.settings.blockList.push('');
+						this.blockListRowKeys.push({});
+						await this.plugin.saveSettings();
+						this.update();
+					}
+				},
+				onDelete: async (index) => {
+					this.settings.blockList.splice(index, 1);
+					this.blockListRowKeys.splice(index, 1);
+					await this.plugin.saveSettings();
+					this.update();
+				},
+				items: this.settings.blockList.map((id, index): SettingGroupItem => ({
+					name: this.app.commands.findCommand(id)?.name ?? 'Blocked command',
+					searchable: false,
+					render: (setting) => {
+						const rowKey = this.blockListRowKeys[index];
+						const command = this.app.commands.findCommand(id);
+						setting.addText((text) => {
 							if (command) text.setValue(command.name);
 
 							text.inputEl.size = 40;
 							new CommandSuggest(this, text.inputEl)
-								.then((cmd) => {
-									this.settings.blockList[i] = cmd.id;
-									this.redisplay();
-								});
-						})
-						.addExtraButton((button) => {
-							button
-								.setIcon('trash')
-								.setTooltip('Remove command from block list')
-								.onClick(() => {
-									this.settings.blockList.splice(i, 1);
-									this.redisplay();
+								.then(async (cmd) => {
+									const currentIndex = this.blockListRowKeys.indexOf(rowKey);
+									if (currentIndex === -1) return;
+									this.settings.blockList[currentIndex] = cmd.id;
+									await this.plugin.saveSettings();
+									this.update();
 								});
 						});
-				}
-			}))
+					}
+				}))
+			}
 		];
 	}
 
