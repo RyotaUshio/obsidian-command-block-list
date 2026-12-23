@@ -2,7 +2,13 @@
 
 This is an [Obsidian.md](https://obsidian.md) plugin for hiding unwanted commands from the command palette.
 
-Just go to the plugin settings, click the "+" button and add the commands that you don't want to show up.
+Open the plugin settings and expand a plugin to see its commands. Uncheck a command to hide it, or check it to bring it back. Each group shows how many commands are visible.
+
+- Use **Hide all** to hide a plugin's commands, then check just the ones you use.
+- Search by plugin name, command name, or command ID. Group actions only affect matching commands.
+- Turn on **Show only hidden commands** to review or restore blocked commands.
+
+Existing block lists work without migration. Group actions apply to currently registered commands, not future commands added by plugin updates.
 
 ## Installation
 
